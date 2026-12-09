@@ -1,11 +1,8 @@
 package com.myfirstroom.helper
 
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import com.myfirstroom.R
 import com.myfirstroom.database.Note
 import com.myfirstroom.database.NoteRoomDatabase
 import com.myfirstroom.databinding.ActivityTambahDataBinding
@@ -17,35 +14,61 @@ import kotlinx.coroutines.withContext
 
 class TambahData : AppCompatActivity() {
 
+    private lateinit var DB: NoteRoomDatabase
     private lateinit var binding: ActivityTambahDataBinding
+    private var tanggal: String = getCurrentDate()
+    private var iID: Int = 0
+    private var iAddEdit: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         binding = ActivityTambahDataBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
 
-        val DB = NoteRoomDatabase.getDatabase(this)
-        val tanggal: String = getCurrentDate()
+        DB = NoteRoomDatabase.getDatabase(this)
+
+        iID = intent.getIntExtra("noteId", 0)
+        iAddEdit = intent.getIntExtra("addEdit", 0)
+
+        if (iAddEdit == 0) {
+            binding.btnTambah.visibility = View.VISIBLE
+            binding.btnUpdate.visibility = View.GONE
+            binding.etJudul.isEnabled = true
+        } else {
+            binding.btnTambah.visibility = View.GONE
+            binding.btnUpdate.visibility = View.VISIBLE
+            binding.etJudul.isEnabled = false
+
+            CoroutineScope(Dispatchers.IO).async {
+                val note = DB.noteDao().getNote(iID)
+                withContext(Dispatchers.Main) {
+                    binding.etJudul.setText(note.judul)
+                    binding.etDeskripsi.setText(note.deskripsi)
+                }
+            }
+        }
 
         binding.btnTambah.setOnClickListener {
             CoroutineScope(Dispatchers.IO).async {
                 DB.noteDao().insert(
                     Note(
-                        id = 0,
                         judul = binding.etJudul.text.toString(),
                         deskripsi = binding.etDeskripsi.text.toString(),
                         tanggal = tanggal
                     )
                 )
-                withContext(Dispatchers.Main) {
-                    finish()
-                }
+                finish()
+            }
+        }
+
+        binding.btnUpdate.setOnClickListener {
+            CoroutineScope(Dispatchers.IO).async {
+                DB.noteDao().update(
+                    isi_judul = binding.etJudul.text.toString(),
+                    isi_deskripsi = binding.etDeskripsi.text.toString(),
+                    isi_id = iID
+                )
+                finish()
             }
         }
     }
