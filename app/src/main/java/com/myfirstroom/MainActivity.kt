@@ -3,6 +3,7 @@ package com.myfirstroom
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doOnTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.myfirstroom.database.Note
 import com.myfirstroom.database.NoteRoomDatabase
@@ -27,7 +28,7 @@ class MainActivity : AppCompatActivity() {
 
         DB = NoteRoomDatabase.getDatabase(this)
 
-        adapterN = adapterNote(arNote)
+        adapterN = adapterNote(arNote.toMutableList())
         binding.rvNotes.apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = adapterN
@@ -39,11 +40,31 @@ class MainActivity : AppCompatActivity() {
                     DB.noteDao().delete(note)
                     val notes = DB.noteDao().selectAll()
                     withContext(Dispatchers.Main) {
-                        adapterN.isiData(notes)
+                        arNote = notes
+                        adapterN.isiData(arNote)
                     }
                 }
             }
         })
+
+        binding.etSearch.doOnTextChanged { text, start, before, count ->
+            val filter = text?.toString().orEmpty().trim()
+            val hasilFilter = if (filter.isEmpty()) {
+                arNote
+            } else {
+                arNote.filter { item ->
+                    item.judul.orEmpty().contains(
+                        other = filter,
+                        ignoreCase = true
+                    ) ||
+                            item.deskripsi.orEmpty().contains(
+                                other = filter,
+                                ignoreCase = true
+                            )
+                }
+            }
+            adapterN.isiData(hasilFilter)
+        }
 
         binding.fabAdd.setOnClickListener {
             val intent = Intent(this, TambahData::class.java)
@@ -56,7 +77,8 @@ class MainActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.IO).async {
             val notes = DB.noteDao().selectAll()
             withContext(Dispatchers.Main) {
-                adapterN.isiData(notes)
+                arNote = notes
+                adapterN.isiData(arNote)
             }
         }
     }
